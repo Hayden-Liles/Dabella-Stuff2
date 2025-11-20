@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Territory Editor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            overflow: hidden;
+        }
+
+        #app {
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        #sidebar {
+            width: 320px;
+            background: #2c3e50;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.3);
+            z-index: 1000;
+        }
+
+        #sidebar h1 {
+            padding: 20px;
+            background: #1a252f;
+            font-size: 20px;
+            text-align: center;
+            border-bottom: 2px solid #3498db;
+        }
+
+        .stats {
+            padding: 20px;
+            background: #34495e;
+            border-bottom: 1px solid #2c3e50;
+        }
+
+        .stat-item {
+            margin: 10px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stat-label {
+            color: #95a5a6;
+            font-size: 13px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #3498db;
+        }
+
+        .controls {
+            padding: 20px;
+            border-bottom: 1px solid #34495e;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn-toggle {
+            background: #27ae60;
+            color: white;
+        }
+
+        .btn-toggle:hover {
+            background: #229954;
+        }
+
+        .territories-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .territory-item {
+            background: #34495e;
+            padding: 15px;
+            margin: 8px 0;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-left: 4px solid transparent;
+        }
+
+        .territory-item:hover {
+            background: #3d5468;
+            transform: translateX(4px);
+        }
+
+        .territory-item.selected {
+            border-left-color: #3498db;
+            background: #3d5468;
+        }
+
+        .territories-list.drawing .territory-item {
+            opacity: 0.5;
+            pointer-events: none;
+            cursor: not-allowed;
+        }
+
+        .territories-list.drawing .territory-item:hover {
+            transform: none;
+        }
+
+        .territory-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .territory-name {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .territory-meta {
+            font-size: 12px;
+            color: #95a5a6;
+            margin-top: 4px;
+        }
+
+        .delete-btn {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .delete-btn:hover {
+            background: #c0392b;
+        }
+
+        .color-indicator {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        /* Section headers */
+        .section-header {
+            color: #3498db;
+            font-weight: 600;
+            padding: 10px 5px;
+            border-bottom: 1px solid #34495e;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            user-select: none;
+            transition: background 0.2s;
+        }
+
+        .section-header:hover {
+            background: rgba(52, 152, 219, 0.1);
+        }
+
+        .section-header.region-header {
+            color: #e67e22;
+            margin-top: 10px;
+        }
+
+        .section-header.region-header:hover {
+            background: rgba(230, 126, 34, 0.1);
+        }
+
+        .section-toggle {
+            font-size: 12px;
+            transition: transform 0.2s;
+        }
+
+        .section-toggle.collapsed {
+            transform: rotate(-90deg);
+        }
+
+        .section-content {
+            max-height: 2000px;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+        }
+
+        .section-content.collapsed {
+            max-height: 0;
+        }
+
+        /* Map */
+        #map {
+            flex: 1;
+            height: 100vh;
+        }
+
+        /* Drawing controls */
+        .drawing-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            display: none;
+        }
+
+        .drawing-controls.active {
+            display: block;
+        }
+
+        .drawing-controls h3 {
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #2c3e50;
+        }
+
+        .drawing-controls button {
+            display: block;
+            width: 100%;
+            margin: 5px 0;
+            padding: 8px;
+            border: 1px solid #3498db;
+            background: white;
+            color: #3498db;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .drawing-controls button:hover {
+            background: #3498db;
+            color: white;
+        }
+
+        .drawing-controls button.cancel {
+            background: #e74c3c;
+            color: white;
+            border-color: #e74c3c;
+        }
+
+        .drawing-controls button.cancel:hover {
+            background: #c0392b;
+        }
+
+        .drawing-controls .button-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .drawing-controls .button-group button {
+            flex: 1;
+            margin: 0;
+        }
+
+        /* Map type control */
+        .map-type-control {
+            position: absolute;
+            top: 85%;
+            left: 340px;
+            z-index: 1000;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        .map-type-control label {
+            display: block;
+            margin: 5px 0;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+        .map-type-control input {
+            margin-right: 8px;
+        }
+
+        /* Mobile hamburger menu */
+        .menu-toggle {
+            display: none;
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            z-index: 2000;
+            background: #2c3e50;
+            color: white;
+            border: none;
+            width: 50px;
+            height: 50px;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            font-size: 24px;
+            transition: all 0.3s;
+        }
+
+        .menu-toggle:active {
+            transform: scale(0.95);
+        }
+
+        .menu-toggle.active {
+            left: 285px;
+        }
+
+        /* Mobile Responsive Styles */
+        @media (max-width: 768px) {
+            #app {
+                flex-direction: column;
+            }
+
+            .menu-toggle {
+                display: block;
+            }
+
+            #sidebar {
+                position: fixed;
+                left: -320px;
+                top: 0;
+                width: 300px;
+                height: 100vh;
+                transition: left 0.3s ease;
+                z-index: 1500;
+            }
+
+            #sidebar.mobile-open {
+                left: 0;
+            }
+
+            #sidebar h1 {
+                font-size: 16px;
+                padding: 12px;
+            }
+
+            .stats {
+                display: none;
+            }
+
+            .stat-item {
+                margin: 6px 0;
+            }
+
+            .stat-label {
+                font-size: 11px;
+            }
+
+            .stat-value {
+                font-size: 15px;
+            }
+
+            .controls {
+                padding: 10px 15px;
+            }
+
+            .btn {
+                padding: 10px;
+                font-size: 13px;
+                margin: 6px 0;
+            }
+
+            .territories-list {
+                padding: 8px;
+                flex: 1;
+                min-height: 0; /* Allow flex child to shrink */
+            }
+
+            .territory-item {
+                padding: 12px;
+                margin: 10px 0;
+            }
+
+            .territory-name {
+                font-size: 15px;
+            }
+
+            .territory-meta {
+                font-size: 13px;
+            }
+
+            .delete-btn {
+                padding: 8px 14px;
+                font-size: 13px;
+            }
+
+            .color-indicator {
+                width: 24px;
+                height: 24px;
+            }
+
+            #map {
+                width: 100%;
+                height: 100vh;
+            }
+
+            .drawing-controls {
+                top: 75px;
+                right: 10px;
+                left: 10px;
+                width: auto;
+                padding: 8px;
+            }
+
+            .drawing-controls h3 {
+                font-size: 14px;
+                margin-bottom: 6px;
+            }
+
+            .drawing-controls button {
+                padding: 10px;
+                font-size: 14px;
+                margin: 4px 0;
+            }
+
+            .map-type-control {
+                top: auto;
+                bottom: 20px;
+                left: 10px;
+                right: 10px;
+                width: auto;
+            }
+
+            .map-type-control label {
+                font-size: 15px;
+                padding: 5px 0;
+            }
+
+            /* Make touch targets bigger */
+            .section-header {
+                padding: 15px 8px;
+                font-size: 15px;
+            }
+
+            .section-toggle {
+                font-size: 16px;
+            }
+        }
+
+        /* Overlay for mobile menu */
+        .mobile-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1400;
+        }
+
+        .mobile-overlay.active {
+            display: block;
+        }
+
+        /* Print/Share button text visibility */
+        .mobile-text {
+            display: none;
+        }
+
+        .desktop-text {
+            display: inline;
+        }
+
+        @media (max-width: 768px) {
+            .mobile-text {
+                display: inline;
+            }
+
+            .desktop-text {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Mobile Menu Toggle -->
+    <button class="menu-toggle" id="menuToggle" onclick="toggleMobileMenu()">☰</button>
+    
+    <!-- Mobile Overlay -->
+    <div class="mobile-overlay" id="mobileOverlay" onclick="toggleMobileMenu()"></div>
+
+    <div id="app">
+        <!-- Sidebar -->
+        <div id="sidebar">
+            <h1>🗺️ Boise Editor</h1>
+            
+            <!-- Statistics -->
+            <div class="stats">
+                <div class="stat-item">
+                    <span class="stat-label">Total Territories</span>
+                    <span class="stat-value" id="totalTerritories">0</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-label">Total Regions</span>
+                    <span class="stat-value" id="totalRegions">0</span>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="controls">
+                <button class="btn btn-primary" onclick="startDrawing('territory')">
+                    ✏️ Draw New Territory
+                </button>
+                <button class="btn btn-primary" onclick="startDrawing('region')" style="background: #e67e22;">
+                    📍 Draw New Region
+                </button>
+                <button class="btn btn-toggle" onclick="toggleSatellite()">
+                    🛰️ Toggle Satellite View
+                </button>
+                <button class="btn btn-primary" onclick="printSelectedTerritory()" style="background: #9b59b6;">
+                    🖨️ Print Territory
+                </button>
+                
+                <div style="margin-top: 12px;">
+                    <label style="font-size: 12px; color: #95a5a6; display: block; margin-bottom: 4px;">Sort Territories By:</label>
+                    <select onchange="changeTerritorySort(this.value)" style="width: 100%; padding: 8px; border-radius: 4px; border: 1px solid #34495e; background: #34495e; color: white; font-size: 13px; cursor: pointer;">
+                        <option value="name">Name</option>
+                        <option value="last-run-asc">Last Run (Oldest First)</option>
+                        <option value="last-run-desc">Last Run (Newest First)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Territories List -->
+            <div class="territories-list" id="territoriesList">
+                <p style="color: #95a5a6; text-align: center; padding: 20px;">
+                    No territories yet. Click "Draw New Territory" to get started!
+                </p>
+            </div>
+        </div>
+
+        <!-- Map -->
+        <div id="map"></div>
+
+        <!-- Drawing Controls -->
+        <div class="drawing-controls" id="drawingControls">
+            <h3 id="drawingModeTitle">🎨 Drawing Mode</h3>
+            <p style="font-size: 12px; color: #7f8c8d; margin-bottom: 10px;">
+                Click to add points. Drag points to adjust. Click "Save" when done.
+            </p>
+            <div class="button-group">
+                <button onclick="finishDrawing()" id="saveDrawingBtn">✓ Save Territory</button>
+                <button class="cancel" onclick="cancelDrawing()">✗ Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration - REPLACE WITH YOUR GOOGLE MAPS API KEY
+        const GOOGLE_MAPS_API_KEY = 'AIzaSyCvsVmZ0G3sVo5Q7BsfT_AWNUuWFM1QJ1A';
+        const API_BASE = window.location.hostname === 'localhost' 
+            ? 'http://localhost:5001/api' 
+            : '/api';
+
+        // State
+        let map;
+        let territories = [];
+        let regions = [];
+        let polygons = {};
+        let regionPolygons = {};
+        let selectedTerritory = null;
+        let selectedRegion = null;
+        let isDrawing = false;
+        let drawingType = 'territory'; // 'territory' or 'region'
+        let currentPath = [];
+        let currentPolygon = null;
+        let drawingPolyline = null;
+        let drawingMarkers = [];
+        let territorySortOrder = 'name'; // 'name', 'last-run-asc', 'last-run-desc'
+
+        // Initialize Google Maps
+        function initMap() {
+            // Default to Boise, Idaho
+            map = new google.maps.Map(document.getElementById('map'), {
+                center: { lat: 43.6150, lng: -116.2023 },
+                zoom: 13,
+                mapTypeId: 'roadmap',
+                mapTypeControl: false, // We're using custom control
+                streetViewControl: true,
+                fullscreenControl: true,
+                zoomControl: true,
+            });
+
+            // Load territories
+            loadTerritories();
+            loadRegions();
+
+            // Add click listener for drawing
+            map.addListener('click', (e) => {
+                if (isDrawing) {
+                    addPointToPath(e.latLng);
+                }
+            });
+        }
+
+        // Load territories from API
+        async function loadTerritories() {
+            try {
+                const response = await fetch(`${API_BASE}/territories`);
+                const data = await response.json();
+                
+                territories = data.features || [];
+                updateStats();
+                renderTerritories();
+            } catch (error) {
+                console.error('Error loading territories:', error);
+            }
+        }
+
+        // Load regions from API
+        async function loadRegions() {
+            try {
+                const response = await fetch(`${API_BASE}/regions`);
+                const data = await response.json();
+                
+                regions = data.features || [];
+                updateStats();
+                renderRegions();
+            } catch (error) {
+                console.error('Error loading regions:', error);
+                // If regions endpoint doesn't exist yet, just continue
+                regions = [];
+            }
+        }
+
+        // Render territories on map
+        function renderTerritories() {
+            // Clear existing polygons
+            Object.values(polygons).forEach(p => p.setMap(null));
+            polygons = {};
+
+            // Render each territory
+            territories.forEach(feature => {
+                const props = feature.properties;
+                const coords = feature.geometry.coordinates[0];
+
+                // Get the territory ID (try multiple possible property names)
+                const territoryId = props.id || props.territory_id || props.name;
+
+                // Convert GeoJSON coordinates to Google Maps LatLng
+                const path = coords.map(coord => ({
+                    lat: coord[1],
+                    lng: coord[0]
+                }));
+
+                // Create polygon
+                const polygon = new google.maps.Polygon({
+                    paths: path,
+                    strokeColor: props.color || '#3498db',
+                    strokeOpacity: 0.8,
+                    strokeWeight: 2,
+                    fillColor: props.color || '#3498db',
+                    fillOpacity: 0.2,
+                    map: map,
+                    clickable: true
+                });
+
+                // Add click listener
+                polygon.addListener('click', (e) => {
+                    if (isDrawing) return; // Don't select while drawing
+                    e.stop(); // Prevent event from bubbling to map
+                    selectTerritory(territoryId);
+                });
+
+                polygons[territoryId] = polygon;
+            });
+
+            // Render territories list
+            renderTerritoriesList();
+        }
+
+        // Render regions on map
+        function renderRegions() {
+            // Clear existing region polygons
+            Object.values(regionPolygons).forEach(p => p.setMap(null));
+            regionPolygons = {};
+
+            // Render each region
+            regions.forEach(feature => {
+                const props = feature.properties;
+                const coords = feature.geometry.coordinates[0];
+
+                // Convert GeoJSON coordinates to Google Maps LatLng
+                const path = coords.map(coord => ({
+                    lat: coord[1],
+                    lng: coord[0]
+                }));
+
+                // Create polygon with different style for regions
+                const polygon = new google.maps.Polygon({
+                    paths: path,
+                    strokeColor: props.color || '#e67e22',
+                    strokeOpacity: 0.8,
+                    strokeWeight: 2,
+                    strokeStyle: 'dashed',
+                    fillColor: props.color || '#e67e22',
+                    fillOpacity: 0.1,
+                    map: map,
+                    clickable: false
+                });
+
+                regionPolygons[props.id] = polygon;
+            });
+
+            // Render regions list
+            renderTerritoriesList();
+        }
+
+        // Change territory sort order
+        function changeTerritorySort(order) {
+            territorySortOrder = order;
+            renderTerritoriesList();
+        }
+
+        // Sort territories based on current sort order
+        function getSortedTerritories() {
+            const sorted = [...territories];
+            
+            if (territorySortOrder === 'last-run-asc') {
+                sorted.sort((a, b) => {
+                    const dateA = a.properties.last_run_at ? new Date(a.properties.last_run_at).getTime() : 0;
+                    const dateB = b.properties.last_run_at ? new Date(b.properties.last_run_at).getTime() : 0;
+                    return dateA - dateB; // Oldest first
+                });
+            } else if (territorySortOrder === 'last-run-desc') {
+                sorted.sort((a, b) => {
+                    const dateA = a.properties.last_run_at ? new Date(a.properties.last_run_at).getTime() : 0;
+                    const dateB = b.properties.last_run_at ? new Date(b.properties.last_run_at).getTime() : 0;
+                    return dateB - dateA; // Newest first
+                });
+            } else {
+                // Sort by name (default)
+                sorted.sort((a, b) => {
+                    return a.properties.name.localeCompare(b.properties.name);
+                });
+            }
+            
+            return sorted;
+        }
+
+        // Render territories list in sidebar
+        function renderTerritoriesList() {
+            const list = document.getElementById('territoriesList');
+            
+            if (territories.length === 0 && regions.length === 0) {
+                list.innerHTML = '<p style="color: #95a5a6; text-align: center; padding: 20px;">No territories or regions yet. Click a draw button to get started!</p>';
+                return;
+            }
+
+            let html = '';
+
+            // Render territories
+            if (territories.length > 0) {
+                const sortedTerritories = getSortedTerritories();
+                html += `
+                    <div class="section-header" onclick="toggleSection('territories')">
+                        <span>TERRITORIES (${territories.length})</span>
+                        <span class="section-toggle" id="territories-toggle">▼</span>
+                    </div>
+                    <div class="section-content" id="territories-content">`;
+                html += sortedTerritories.map(feature => {
+                    const props = feature.properties;
+                    const territoryId = props.id || props.territory_id || props.name;
+                    const lastRun = props.last_run_at 
+                        ? new Date(props.last_run_at).toLocaleDateString()
+                        : 'Never';
+                    const runBy = props.last_run_by || 'N/A';
+
+                    return `
+                        <div class="territory-item ${selectedTerritory === territoryId ? 'selected' : ''}" 
+                             onclick="selectTerritory('${territoryId}')">
+                            <div class="territory-header">
+                                <div>
+                                    <span class="color-indicator" style="background: ${props.color};"></span>
+                                    <span class="territory-name">${props.name}</span>
+                                </div>
+                                <div>
+                                    <button class="delete-btn" onclick="deleteTerritory('${territoryId}', event)" style="margin-right: 4px;">
+                                        ✗ Delete
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="territory-meta">
+                                Last run: ${lastRun} by ${runBy}
+                            </div>
+                            <div style="margin-top: 8px; display: flex; gap: 4px;">
+                                <button class="delete-btn" onclick="markTerritoryRun('${territoryId}', event)" style="background: #27ae60; flex: 1;">
+                                    ✓ Mark as Run
+                                </button>
+                                <button class="delete-btn print-share-btn" onclick="printTerritory('${territoryId}', event)" style="background: #9b59b6; flex: 1;">
+                                    <span class="desktop-text">🖨️ Print</span>
+                                    <span class="mobile-text">📤 Share</span>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                html += '</div>';
+            }
+
+            // Render regions
+            if (regions.length > 0) {
+                html += `
+                    <div class="section-header region-header" onclick="toggleSection('regions')">
+                        <span>REGIONS (${regions.length})</span>
+                        <span class="section-toggle" id="regions-toggle">▼</span>
+                    </div>
+                    <div class="section-content" id="regions-content">`;
+                html += regions.map(feature => {
+                    const props = feature.properties;
+
+                    return `
+                        <div class="territory-item ${selectedRegion === props.id ? 'selected' : ''}" 
+                             onclick="selectRegion('${props.id}')" style="border-left-color: #e67e22;">
+                            <div class="territory-header">
+                                <div>
+                                    <span class="color-indicator" style="background: ${props.color};"></span>
+                                    <span class="territory-name">${props.name}</span>
+                                </div>
+                                <div>
+                                    <button class="delete-btn" onclick="deleteRegion('${props.id}', event)" style="margin-right: 4px;">
+                                        ✗ Delete
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                html += '</div>';
+            }
+
+            list.innerHTML = html;
+        }
+
+        // Toggle section collapse/expand
+        function toggleSection(sectionName) {
+            const content = document.getElementById(`${sectionName}-content`);
+            const toggle = document.getElementById(`${sectionName}-toggle`);
+            
+            if (content && toggle) {
+                content.classList.toggle('collapsed');
+                toggle.classList.toggle('collapsed');
+            }
+        }
+
+        // Toggle mobile menu
+        function toggleMobileMenu() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('mobileOverlay');
+            const menuToggle = document.getElementById('menuToggle');
+            
+            sidebar.classList.toggle('mobile-open');
+            overlay.classList.toggle('active');
+            menuToggle.classList.toggle('active');
+        }
+
+        // Close mobile menu when selecting a territory or region
+        function closeMobileMenu() {
+            if (window.innerWidth <= 768) {
+                const sidebar = document.getElementById('sidebar');
+                const overlay = document.getElementById('mobileOverlay');
+                const menuToggle = document.getElementById('menuToggle');
+                
+                sidebar.classList.remove('mobile-open');
+                overlay.classList.remove('active');
+                menuToggle.classList.remove('active');
+            }
+        }
+
+        // Update statistics
+        function updateStats() {
+            document.getElementById('totalTerritories').textContent = territories.length;
+            document.getElementById('totalRegions').textContent = regions.length;
+        }
+
+        // Select territory
+        function selectTerritory(territoryId) {
+            if (isDrawing) return; // Don't select while drawing
+            
+            selectedTerritory = territoryId;
+            selectedRegion = null; // Deselect region
+            
+            // Close mobile menu
+            closeMobileMenu();
+            
+            // Update UI
+            renderTerritoriesList();
+            
+            // Ensure territories section is expanded
+            const territoriesContent = document.getElementById('territories-content');
+            const territoriesToggle = document.getElementById('territories-toggle');
+            if (territoriesContent && territoriesToggle) {
+                territoriesContent.classList.remove('collapsed');
+                territoriesToggle.classList.remove('collapsed');
+            }
+            
+            // Scroll to selected territory in sidebar
+            setTimeout(() => {
+                const selectedElement = document.querySelector('.territory-item.selected');
+                if (selectedElement) {
+                    selectedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }, 100);
+            
+            // Highlight polygon
+            Object.entries(polygons).forEach(([id, polygon]) => {
+                if (id === territoryId) {
+                    polygon.setOptions({
+                        strokeWeight: 4,
+                        strokeOpacity: 1,
+                        fillOpacity: 0.4
+                    });
+                    
+                    // Pan to territory
+                    const bounds = new google.maps.LatLngBounds();
+                    polygon.getPath().forEach(latLng => bounds.extend(latLng));
+                    map.fitBounds(bounds);
+                } else {
+                    polygon.setOptions({
+                        strokeWeight: 2,
+                        strokeOpacity: 0.8,
+                        fillOpacity: 0.2
+                    });
+                }
+            });
+
+            // Reset region polygons
+            Object.values(regionPolygons).forEach(polygon => {
+                polygon.setOptions({
+                    strokeWeight: 2,
+                    strokeOpacity: 0.8,
+                    fillOpacity: 0.1
+                });
+            });
+        }
+
+        // Select region
+        function selectRegion(regionId) {
+            if (isDrawing) return; // Don't select while drawing
+            
+            selectedRegion = regionId;
+            selectedTerritory = null; // Deselect territory
+            
+            // Close mobile menu
+            closeMobileMenu();
+            
+            // Update UI
+            renderTerritoriesList();
+            
+            // Ensure regions section is expanded
+            const regionsContent = document.getElementById('regions-content');
+            const regionsToggle = document.getElementById('regions-toggle');
+            if (regionsContent && regionsToggle) {
+                regionsContent.classList.remove('collapsed');
+                regionsToggle.classList.remove('collapsed');
+            }
+            
+            // Scroll to selected region in sidebar
+            setTimeout(() => {
+                const selectedElement = document.querySelector('.territory-item.selected');
+                if (selectedElement) {
+                    selectedElement.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            }, 100);
+            
+            // Highlight polygon
+            Object.entries(regionPolygons).forEach(([id, polygon]) => {
+                if (id === regionId) {
+                    polygon.setOptions({
+                        strokeWeight: 4,
+                        strokeOpacity: 1,
+                        fillOpacity: 0.2
+                    });
+                    
+                    // Pan to region
+                    const bounds = new google.maps.LatLngBounds();
+                    polygon.getPath().forEach(latLng => bounds.extend(latLng));
+                    map.fitBounds(bounds);
+                } else {
+                    polygon.setOptions({
+                        strokeWeight: 2,
+                        strokeOpacity: 0.8,
+                        fillOpacity: 0.1
+                    });
+                }
+            });
+
+            // Reset territory polygons
+            Object.values(polygons).forEach(polygon => {
+                polygon.setOptions({
+                    strokeWeight: 2,
+                    strokeOpacity: 0.8,
+                    fillOpacity: 0.2
+                });
+            });
+        }
+
+        // Delete territory
+        async function deleteTerritory(territoryId, event) {
+            event.stopPropagation();
+            
+            if (!confirm('Are you sure you want to delete this territory?')) {
+                return;
+            }
+
+            try {
+                await fetch(`${API_BASE}/territories/${territoryId}`, {
+                    method: 'DELETE'
+                });
+                
+                await loadTerritories();
+            } catch (error) {
+                console.error('Error deleting territory:', error);
+                alert('Failed to delete territory');
+            }
+        }
+
+        // Delete region
+        async function deleteRegion(regionId, event) {
+            event.stopPropagation();
+            
+            if (!confirm('Are you sure you want to delete this region?')) {
+                return;
+            }
+
+            try {
+                await fetch(`${API_BASE}/regions/${regionId}`, {
+                    method: 'DELETE'
+                });
+                
+                await loadRegions();
+            } catch (error) {
+                console.error('Error deleting region:', error);
+                alert('Failed to delete region');
+            }
+        }
+
+        // Start drawing
+        function startDrawing(type = 'territory') {
+            isDrawing = true;
+            drawingType = type;
+            currentPath = [];
+            
+            // Close mobile menu
+            closeMobileMenu();
+            
+            // Disable territory selection in sidebar
+            document.getElementById('territoriesList').classList.add('drawing');
+            
+            document.getElementById('drawingControls').classList.add('active');
+            
+            // Update UI text based on type
+            if (type === 'region') {
+                document.getElementById('drawingModeTitle').textContent = '📍 Drawing Region';
+                document.getElementById('saveDrawingBtn').textContent = '✓ Save Region';
+            } else {
+                document.getElementById('drawingModeTitle').textContent = '🎨 Drawing Territory';
+                document.getElementById('saveDrawingBtn').textContent = '✓ Save Territory';
+            }
+            
+            // Keep map draggable so users can pan and zoom while drawing
+        }
+
+        // Add point to path
+        function addPointToPath(latLng) {
+            currentPath.push(latLng);
+
+            // Choose color based on drawing type
+            const markerColor = drawingType === 'region' ? '#e67e22' : '#3498db';
+
+            // Create draggable marker for this point using legacy Marker (still supported)
+            // Note: Using legacy Marker as AdvancedMarkerElement doesn't support custom draggable icons yet
+            const marker = new google.maps.Marker({
+                position: latLng,
+                map: map,
+                draggable: true,
+                icon: {
+                    path: google.maps.SymbolPath.CIRCLE,
+                    scale: 6,
+                    fillColor: markerColor,
+                    fillOpacity: 1,
+                    strokeColor: '#ffffff',
+                    strokeWeight: 2
+                },
+                optimized: false // Better performance for draggable markers
+            });
+
+            // Store reference to this marker
+            drawingMarkers.push(marker);
+
+            // Update polygon when marker is dragged
+            marker.addListener('drag', () => {
+                updateDrawingPolygon();
+            });
+
+            marker.addListener('dragend', () => {
+                updateDrawingPolygon();
+            });
+
+            // Update the polygon
+            updateDrawingPolygon();
+        }
+
+        // Update the drawing polygon based on current marker positions
+        function updateDrawingPolygon() {
+            // Get current positions of all markers
+            currentPath = drawingMarkers.map(marker => marker.getPosition());
+
+            // Choose color based on drawing type
+            const strokeColor = drawingType === 'region' ? '#e67e22' : '#3498db';
+            const fillOpacity = drawingType === 'region' ? 0.1 : 0.2;
+
+            // Update polyline
+            if (drawingPolyline) {
+                drawingPolyline.setMap(null);
+            }
+
+            if (currentPath.length > 0) {
+                drawingPolyline = new google.maps.Polyline({
+                    path: currentPath,
+                    strokeColor: strokeColor,
+                    strokeOpacity: 1.0,
+                    strokeWeight: 2,
+                    map: map
+                });
+            }
+
+            // Show preview polygon if we have at least 3 points
+            if (currentPath.length >= 3) {
+                if (currentPolygon) {
+                    currentPolygon.setMap(null);
+                }
+
+                currentPolygon = new google.maps.Polygon({
+                    paths: currentPath,
+                    strokeColor: strokeColor,
+                    strokeOpacity: 0.8,
+                    strokeWeight: 2,
+                    fillColor: strokeColor,
+                    fillOpacity: fillOpacity,
+                    map: map,
+                    clickable: false
+                });
+            }
+        }
+
+        // Finish drawing
+        async function finishDrawing() {
+            if (currentPath.length < 3) {
+                const itemType = drawingType === 'region' ? 'region' : 'territory';
+                alert(`Please draw at least 3 points to create a ${itemType}`);
+                return;
+            }
+
+            // Convert path to GeoJSON
+            const coordinates = currentPath.map(latLng => [
+                latLng.lng(),
+                latLng.lat()
+            ]);
+            // Close the polygon
+            coordinates.push(coordinates[0]);
+
+            const geometry = {
+                type: 'Polygon',
+                coordinates: [coordinates]
+            };
+
+            if (drawingType === 'region') {
+                // Handle region creation
+                const regionName = prompt('Enter region name:');
+                if (!regionName || regionName.trim() === '') {
+                    cancelDrawing();
+                    return;
+                }
+
+                // Generate unique ID for region
+                let maxNumber = 0;
+                regions.forEach(feature => {
+                    const id = feature.properties.id;
+                    const match = id.match(/^R(\d+)$/);
+                    if (match) {
+                        const num = parseInt(match[1], 10);
+                        if (num > maxNumber) {
+                            maxNumber = num;
+                        }
+                    }
+                });
+                
+                const regionId = `R${String(maxNumber + 1).padStart(4, '0')}`;
+
+                try {
+                    await fetch(`${API_BASE}/regions`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            region_id: regionId,
+                            name: regionName.trim(),
+                            color: '#e67e22',
+                            geometry: geometry
+                        })
+                    });
+
+                    await loadRegions();
+                    cancelDrawing();
+                } catch (error) {
+                    console.error('Error creating region:', error);
+                    alert('Failed to create region');
+                }
+            } else {
+                // Handle territory creation
+                let maxNumber = 0;
+                territories.forEach(feature => {
+                    const name = feature.properties.name;
+                    const match = name.match(/^(\d+)$/);
+                    if (match) {
+                        const num = parseInt(match[1], 10);
+                        if (num > maxNumber) {
+                            maxNumber = num;
+                        }
+                    }
+                });
+                
+                const territoryNumber = String(maxNumber + 1).padStart(4, '0');
+                const name = territoryNumber;
+
+                try {
+                    const territoryId = `T${territoryNumber}`;
+                    
+                    await fetch(`${API_BASE}/territories`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            territory_id: territoryId,
+                            name: name,
+                            color: '#3498db',
+                            geometry: geometry
+                        })
+                    });
+
+                    await loadTerritories();
+                    cancelDrawing();
+                } catch (error) {
+                    console.error('Error creating territory:', error);
+                    alert('Failed to create territory');
+                }
+            }
+        }
+
+        // Cancel drawing
+        function cancelDrawing() {
+            isDrawing = false;
+            currentPath = [];
+            
+            if (drawingPolyline) {
+                drawingPolyline.setMap(null);
+                drawingPolyline = null;
+            }
+            
+            if (currentPolygon) {
+                currentPolygon.setMap(null);
+                currentPolygon = null;
+            }
+
+            // Remove all drawing markers
+            drawingMarkers.forEach(marker => marker.setMap(null));
+            drawingMarkers = [];
+            
+            // Re-enable territory selection in sidebar
+            document.getElementById('territoriesList').classList.remove('drawing');
+            
+            document.getElementById('drawingControls').classList.remove('active');
+        }
+
+        // Toggle satellite view
+        function toggleSatellite() {
+            const currentType = map.getMapTypeId();
+            if (currentType === 'satellite' || currentType === 'hybrid') {
+                map.setMapTypeId('roadmap');
+                document.querySelector('input[value="roadmap"]').checked = true;
+            } else {
+                map.setMapTypeId('hybrid');
+                document.querySelector('input[value="hybrid"]').checked = true;
+            }
+        }
+
+        // Change map type
+        function changeMapType(type) {
+            map.setMapTypeId(type);
+        }
+
+        // Print selected territory
+        function printSelectedTerritory() {
+            if (!selectedTerritory) {
+                alert('Please select a territory first by clicking on it in the sidebar or on the map');
+                return;
+            }
+            window.open(`/print-google?id=${selectedTerritory}`, '_blank');
+        }
+
+        // Print territory
+        // Print or share territory
+        function printTerritory(territoryId, event) {
+            event.stopPropagation();
+            
+            const printUrl = `${window.location.origin}/print-google?id=${territoryId}`;
+            
+            // Check if on mobile and Web Share API is supported
+            if (window.innerWidth <= 768 && navigator.share) {
+                // Find territory name for better share text
+                const territory = territories.find(t => {
+                    const id = t.properties.id || t.properties.territory_id || t.properties.name;
+                    return id === territoryId;
+                });
+                const territoryName = territory ? territory.properties.name : territoryId;
+                
+                navigator.share({
+                    title: `Territory ${territoryName}`,
+                    text: `Check out Territory ${territoryName}`,
+                    url: printUrl
+                }).catch(err => {
+                    // If share fails or is cancelled, fall back to opening in new tab
+                    if (err.name !== 'AbortError') {
+                        window.open(printUrl, '_blank');
+                    }
+                });
+            } else {
+                // Desktop or no share API - open print page
+                window.open(printUrl, '_blank');
+            }
+        }
+
+        // Mark territory as run
+        async function markTerritoryRun(territoryId, event) {
+            event.stopPropagation();
+            
+            const ranBy = prompt('Who ran this territory?');
+            if (!ranBy || ranBy.trim() === '') {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/territories/${territoryId}/run`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ran_by: ranBy.trim(),
+                        ran_at: new Date().toISOString()
+                    })
+                });
+
+                const result = await response.json();
+                if (result.success) {
+                    await loadTerritories();
+                } else {
+                    alert('Failed to mark territory as run: ' + (result.error || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Error marking territory as run:', error);
+                alert('Failed to mark territory as run');
+            }
+        }
+
+        // Load Google Maps API
+        function loadGoogleMapsAPI() {
+            if (GOOGLE_MAPS_API_KEY === 'YOUR_API_KEY_HERE') {
+                alert('Please add your Google Maps API key in the HTML file (line 271)');
+                return;
+            }
+
+            const script = document.createElement('script');
+            script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&callback=initMap&loading=async&libraries=marker`;
+            script.async = true;
+            script.defer = true;
+            document.head.appendChild(script);
+        }
+
+        // Handle window resize for responsive behavior
+        window.addEventListener('resize', () => {
+            // Close mobile menu if switching to desktop view
+            if (window.innerWidth > 768) {
+                const sidebar = document.getElementById('sidebar');
+                const overlay = document.getElementById('mobileOverlay');
+                const menuToggle = document.getElementById('menuToggle');
+                
+                sidebar.classList.remove('mobile-open');
+                overlay.classList.remove('active');
+                menuToggle.classList.remove('active');
+            }
+        });
+
+        // Initialize on page load
+        window.addEventListener('load', loadGoogleMapsAPI);
+    </script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Print Territory</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    html, body { height: 100%; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    .page { display: flex; flex-direction: column; height: 100%; }
+    .header { padding: 10px 16px; border-bottom: 1px solid #ddd; box-sizing: border-box; }
+    .title { font-size: 18px; font-weight: 700; }
+    .meta { font-size: 12px; color: #444; margin-top: 4px; }
+    #map { flex: 1; width: 100%; height: 100%; }
+    .legend { padding: 6px 10px; background: rgba(255,255,255,0.9); border: 1px solid #ddd; border-radius: 6px; position: absolute; bottom: 12px; left: 12px; font-size: 12px; box-sizing: border-box; }
+
+    @media print {
+      @page { size: A4 landscape; margin: 5mm; }
+      html, body { width: 100%; height: 100%; }
+      body { margin: 0; }
+      .page { position: relative; width: 100%; height: 100%; }
+      #map { width: 100%; height: calc(100% - 40px); }
+      .header { padding: 4px 8px; }
+      .legend { bottom: 8px; left: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="header">
+      <div class="title" id="title">Territory</div>
+      <div class="meta" id="meta">Generated: <span id="genDate"></span></div>
+    </div>
+    <div id="map"></div>
+  </div>
+
+  <div class="legend" id="legend" style="display:none;">
+    <div><span style="display:inline-block;width:12px;height:12px;border:2px solid #d35400;margin-right:6px;"></span> Territory Boundary</div>
+    <div id="homesLegend" style="margin-top:4px;display:none;"><span style="display:inline-block;width:10px;height:10px;background:#2c3e50;border:1px solid #fff;margin-right:6px;border-radius:50%;"></span> Homes</div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    function getParam(name) {
+      const url = new URL(window.location.href);
+      return url.searchParams.get(name);
+    }
+
+    (async function() {
+      const id = getParam('id');
+      const includeHomes = getParam('homes') === '1';
+      if (!id) {
+        document.getElementById('title').textContent = 'Territory (missing id)';
+        return;
+      }
+
+      document.getElementById('genDate').textContent = new Date().toLocaleString();
+
+      // Create map
+      const map = L.map('map', { zoomControl: true }).setView([43.6150, -116.2023], 12);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 25
+      }).addTo(map);
+
+      const territoryRes = await fetch(`/api/territories/${encodeURIComponent(id)}/geo`);
+      const territory = await territoryRes.json();
+      if (territory.error) {
+        document.getElementById('title').textContent = 'Territory not found';
+        return;
+      }
+
+      const title = `${territory.properties.name} (${territory.properties.id})`;
+      document.getElementById('title').textContent = title;
+      const meta = [];
+      if (territory.properties.last_run_at) meta.push(`Last ran: ${new Date(territory.properties.last_run_at).toLocaleDateString()}`);
+      if (territory.properties.last_run_by) meta.push(`By: ${territory.properties.last_run_by}`);
+      if (meta.length) document.getElementById('meta').textContent = meta.join(' • ');
+
+      const style = { color: '#d35400', weight: 3, opacity: 1, fillOpacity: 0.05 };
+      const layer = L.geoJSON(territory, { style }).addTo(map);
+
+      // Bias the view so the territory appears toward the
+      // top-left of the page instead of centered.
+      map.fitBounds(layer.getBounds(), {
+        paddingTopLeft: [-950, -90],
+        paddingBottomRight: [10, 10]
+      });
+
+      const legend = document.getElementById('legend');
+      legend.style.display = 'block';
+
+      if (includeHomes) {
+        try {
+          const homesRes = await fetch(`/api/territories/${encodeURIComponent(id)}/homes`);
+          const homes = await homesRes.json();
+          if (homes && homes.features && homes.features.length) {
+            homes.features.forEach(f => {
+              const [x,y] = f.geometry.coordinates;
+              L.circleMarker([y,x], { radius: 2, fillColor: '#2c3e50', color: '#ffffff', weight: 0.5, fillOpacity: 0.9 }).addTo(map);
+            });
+            document.getElementById('homesLegend').style.display = 'block';
+          }
+        } catch(e) { /* ignore */ }
+      }
+
+      // Give tiles a moment to load and map to resize before printing
+      setTimeout(() => {
+        map.invalidateSize(true);
+        window.print();
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>

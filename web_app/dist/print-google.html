@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Print Territory</title>
+  <style>
+    html, body { height: 100%; margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    .page { position: relative; width: 100%; height: 100%; }
+    .header { 
+      position: absolute; 
+      top: 12px; 
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      padding: 8px 12px; 
+      background: rgba(255,255,255,0.95); 
+      border-radius: 6px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      max-width: 350px;
+      text-align: center;
+    }
+    .title { font-size: 16px; font-weight: 700; }
+    .meta { font-size: 11px; color: #555; margin-top: 2px; }
+    #map { width: 100%; height: 100%; }
+    .legend { 
+      padding: 8px 12px; 
+      background: rgba(255,255,255,0.95); 
+      border: 2px solid #ddd; 
+      border-radius: 6px; 
+      position: absolute; 
+      bottom: 12px; 
+      left: 12px; 
+      font-size: 12px; 
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      font-weight: 500;
+      z-index: 1000;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin: 4px 0;
+    }
+    .legend-color {
+      width: 14px;
+      height: 14px;
+      margin-right: 6px;
+      border: 2px solid #333;
+      display: inline-block;
+    }
+
+    @media print {
+      @page { size: A4 landscape; margin: 0; }
+      html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
+      .page { width: 100%; height: 100%; }
+      #map { width: 100%; height: 100%; }
+      .header { 
+        top: 8px; 
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 6px 10px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+      }
+      .title { font-size: 14px; }
+      .meta { font-size: 10px; }
+      .legend { 
+        bottom: 8px; 
+        left: 8px; 
+        padding: 6px 10px;
+        box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="header">
+      <div class="title" id="title">Territory</div>
+      <div class="meta" id="meta">Generated: <span id="genDate"></span></div>
+    </div>
+    <div id="map"></div>
+  </div>
+
+  <div class="legend" id="legend" style="display:none;">
+    <div class="legend-item">
+      <span class="legend-color" style="background: rgba(52, 152, 219, 0.3); border-color: #3498db;"></span>
+      <span>Territory Boundary</span>
+    </div>
+  </div>
+
+  <script>
+    // Configuration
+    const GOOGLE_MAPS_API_KEY = 'AIzaSyCvsVmZ0G3sVo5Q7BsfT_AWNUuWFM1QJ1A';
+    const API_BASE = 'http://localhost:5001/api';
+
+    function getParam(name) {
+      const url = new URL(window.location.href);
+      return url.searchParams.get(name);
+    }
+
+    let map;
+    let territoryPolygon;
+
+    async function initMap() {
+      const id = getParam('id');
+      if (!id) {
+        document.getElementById('title').textContent = 'Territory (missing id)';
+        return;
+      }
+
+      document.getElementById('genDate').textContent = new Date().toLocaleString();
+
+      // Create map with hybrid view for printing (satellite + labels)
+      map = new google.maps.Map(document.getElementById('map'), {
+        center: { lat: 43.6150, lng: -116.2023 },
+        zoom: 15,
+        mapTypeId: 'hybrid',
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: false,
+        zoomControl: false,
+      });
+
+      try {
+        const territoryRes = await fetch(`${API_BASE}/territories/${encodeURIComponent(id)}/geo`);
+        const territory = await territoryRes.json();
+        
+        if (territory.error) {
+          document.getElementById('title').textContent = 'Territory not found';
+          return;
+        }
+
+        const props = territory.properties;
+        const title = `${props.name} (${props.id})`;
+        document.getElementById('title').textContent = title;
+        
+        const meta = [];
+        if (props.last_run_at) {
+          meta.push(`Last ran: ${new Date(props.last_run_at).toLocaleDateString()}`);
+        }
+        if (props.last_run_by) {
+          meta.push(`By: ${props.last_run_by}`);
+        }
+        if (meta.length) {
+          document.getElementById('meta').textContent = meta.join(' • ');
+        }
+
+        // Draw territory
+        const coords = territory.geometry.coordinates[0];
+        const path = coords.map(coord => ({
+          lat: coord[1],
+          lng: coord[0]
+        }));
+
+        territoryPolygon = new google.maps.Polygon({
+          paths: path,
+          strokeColor: '#ff0000',
+          strokeOpacity: 1,
+          strokeWeight: 5,
+          fillColor: '#3498db',
+          fillOpacity: 0,
+          map: map
+        });
+
+        // Fit bounds with padding
+        const bounds = new google.maps.LatLngBounds();
+        path.forEach(latLng => bounds.extend(latLng));
+        
+        // Fit bounds with minimal padding for maximum screen usage
+        map.fitBounds(bounds, {
+          top: 50,
+          bottom: 50,
+          left: 50,
+          right: 50
+        });
+
+        // After fitting bounds, zoom in one level for closer view
+        google.maps.event.addListenerOnce(map, 'bounds_changed', () => {
+          const currentZoom = map.getZoom();
+          map.setZoom(currentZoom);
+        });
+
+        // Show legend
+        document.getElementById('legend').style.display = 'block';
+
+        // Wait for map to load tiles, then print
+        google.maps.event.addListenerOnce(map, 'tilesloaded', () => {
+          setTimeout(() => {
+            window.print();
+          }, 1000);
+        });
+
+      } catch (error) {
+        console.error('Error loading territory:', error);
+        document.getElementById('title').textContent = 'Error loading territory';
+      }
+    }
+
+    // Load Google Maps API
+    function loadGoogleMapsAPI() {
+      const script = document.createElement('script');
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&callback=initMap`;
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+
+    window.addEventListener('load', loadGoogleMapsAPI);
+  </script>
+</body>
+</html>

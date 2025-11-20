@@ -1,0 +1,9 @@
+{
+"type": "FeatureCollection",
+"name": "territories",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "territory_id": "T0001", "name": "0001", "color": "#3498db", "last_run_at": "2025-11-20T05:06:08.147Z", "last_run_by": "003" }, "geometry": { "type": "Polygon", "coordinates": [ [ [ -116.23348510836901, 43.615211002806298 ], [ -116.238570576661246, 43.615195467690967 ], [ -116.238527661317008, 43.611591212466003 ], [ -116.233420735352652, 43.611513532173781 ], [ -116.23348510836901, 43.615211002806298 ] ] ] } },
+{ "type": "Feature", "properties": { "territory_id": "T0002", "name": "0002", "color": "#3498db", "last_run_at": null, "last_run_by": null }, "geometry": { "type": "Polygon", "coordinates": [ [ [ -116.232215988665175, 43.614869925730311 ], [ -116.229233372240614, 43.613238707457661 ], [ -116.228568184404921, 43.615071883009648 ], [ -116.232215988665175, 43.614869925730311 ] ] ] } }
+]
+}
