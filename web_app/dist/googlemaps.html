@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Territory Editor</title>
+    <title>Boise Editor</title>
     <style>
         * {
             margin: 0;
@@ -104,7 +104,9 @@
         .territories-list {
             flex: 1;
             overflow-y: auto;
+            overflow-x: hidden;
             padding: 10px;
+            -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
         }
 
         .territory-item {
@@ -215,13 +217,14 @@
         }
 
         .section-content {
-            max-height: 2000px;
-            overflow: hidden;
+            max-height: none;
+            overflow: visible;
             transition: max-height 0.3s ease-out;
         }
 
         .section-content.collapsed {
             max-height: 0;
+            overflow: hidden;
         }
 
         /* Map */
@@ -318,7 +321,7 @@
         .menu-toggle {
             display: none;
             position: fixed;
-            top: 15px;
+            bottom: 15px;
             left: 15px;
             z-index: 2000;
             background: #2c3e50;
@@ -359,6 +362,8 @@
                 height: 100vh;
                 transition: left 0.3s ease;
                 z-index: 1500;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
             }
 
             #sidebar.mobile-open {
@@ -398,8 +403,11 @@
 
             .territories-list {
                 padding: 8px;
+                padding-bottom: 220px; /* Extra space for hamburger button */
                 flex: 1;
                 min-height: 0; /* Allow flex child to shrink */
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
             }
 
             .territory-item {
@@ -431,7 +439,7 @@
             }
 
             .drawing-controls {
-                top: 75px;
+                top: 25px;
                 right: 10px;
                 left: 10px;
                 width: auto;
@@ -489,6 +497,124 @@
             display: block;
         }
 
+        /* History Modal */
+        .history-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 2500;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .history-modal.active {
+            display: flex;
+        }
+
+        .history-modal-content {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .history-modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #3498db;
+        }
+
+        .history-modal-header h2 {
+            margin: 0;
+            color: #2c3e50;
+            font-size: 20px;
+        }
+
+        .history-modal-close {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .history-modal-close:hover {
+            background: #c0392b;
+        }
+
+        .history-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .history-item {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 6px;
+            border-left: 4px solid #3498db;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .history-item-content {
+            flex: 1;
+        }
+
+        .history-item-delete {
+            background: #e74c3c;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-left: 10px;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .history-item-delete:hover {
+            background: #c0392b;
+        }
+
+        .history-item-date {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .history-item-person {
+            color: #7f8c8d;
+            font-size: 14px;
+        }
+
+        .no-history {
+            text-align: center;
+            padding: 40px 20px;
+            color: #95a5a6;
+        }
+
         /* Print/Share button text visibility */
         .mobile-text {
             display: none;
@@ -515,6 +641,19 @@
     
     <!-- Mobile Overlay -->
     <div class="mobile-overlay" id="mobileOverlay" onclick="toggleMobileMenu()"></div>
+
+    <!-- History Modal -->
+    <div class="history-modal" id="historyModal" onclick="closeHistoryModal(event)">
+        <div class="history-modal-content" onclick="event.stopPropagation()">
+            <div class="history-modal-header">
+                <h2 id="historyModalTitle">Run History</h2>
+                <button class="history-modal-close" onclick="closeHistoryModal(event)">✕</button>
+            </div>
+            <div id="historyModalBody">
+                <p class="no-history">Loading...</p>
+            </div>
+        </div>
+    </div>
 
     <div id="app">
         <!-- Sidebar -->
@@ -587,7 +726,7 @@
         const GOOGLE_MAPS_API_KEY = 'AIzaSyCvsVmZ0G3sVo5Q7BsfT_AWNUuWFM1QJ1A';
         const API_BASE = window.location.hostname === 'localhost' 
             ? 'http://localhost:5001/api' 
-            : '/api';
+            : '/api'; // Uses same domain as frontend
 
         // State
         let map;
@@ -604,6 +743,7 @@
         let drawingPolyline = null;
         let drawingMarkers = [];
         let territorySortOrder = 'name'; // 'name', 'last-run-asc', 'last-run-desc'
+        let currentMapType = 'roadmap'; // Track current map type
 
         // Initialize Google Maps
         function initMap() {
@@ -614,8 +754,10 @@
                 mapTypeId: 'roadmap',
                 mapTypeControl: false, // We're using custom control
                 streetViewControl: true,
-                fullscreenControl: true,
+                fullscreenControl: false,
                 zoomControl: true,
+                clickableIcons: false, // Disable clicking on business POIs
+                gestureHandling: 'greedy', // Allow single-finger map movement
             });
 
             // Load territories
@@ -823,6 +965,9 @@
                             <div style="margin-top: 8px; display: flex; gap: 4px;">
                                 <button class="delete-btn" onclick="markTerritoryRun('${territoryId}', event)" style="background: #27ae60; flex: 1;">
                                     ✓ Mark as Run
+                                </button>
+                                <button class="delete-btn" onclick="viewHistory('${territoryId}', event)" style="background: #f39c12; flex: 1;">
+                                    📜 History
                                 </button>
                                 <button class="delete-btn print-share-btn" onclick="printTerritory('${territoryId}', event)" style="background: #9b59b6; flex: 1;">
                                     <span class="desktop-text">🖨️ Print</span>
@@ -1095,7 +1240,8 @@
                 document.getElementById('saveDrawingBtn').textContent = '✓ Save Territory';
             }
             
-            // Keep map draggable so users can pan and zoom while drawing
+            // Switch to two-finger panning to prevent accidental marker placement
+            map.setOptions({ gestureHandling: 'cooperative' });
         }
 
         // Add point to path
@@ -1242,33 +1388,19 @@
                 } catch (error) {
                     console.error('Error creating region:', error);
                     alert('Failed to create region');
+                    // Switch back to single-finger even on error
+                    map.setOptions({ gestureHandling: 'greedy' });
                 }
             } else {
                 // Handle territory creation
-                let maxNumber = 0;
-                territories.forEach(feature => {
-                    const name = feature.properties.name;
-                    const match = name.match(/^(\d+)$/);
-                    if (match) {
-                        const num = parseInt(match[1], 10);
-                        if (num > maxNumber) {
-                            maxNumber = num;
-                        }
-                    }
-                });
-                
-                const territoryNumber = String(maxNumber + 1).padStart(4, '0');
-                const name = territoryNumber;
+                // Let the server generate the ID and name to prevent duplicates
+                // when multiple users are drawing at the same time
 
                 try {
-                    const territoryId = `T${territoryNumber}`;
-                    
                     await fetch(`${API_BASE}/territories`, {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
-                            territory_id: territoryId,
-                            name: name,
                             color: '#3498db',
                             geometry: geometry
                         })
@@ -1279,6 +1411,8 @@
                 } catch (error) {
                     console.error('Error creating territory:', error);
                     alert('Failed to create territory');
+                    // Switch back to single-finger even on error
+                    map.setOptions({ gestureHandling: 'greedy' });
                 }
             }
         }
@@ -1306,6 +1440,9 @@
             document.getElementById('territoriesList').classList.remove('drawing');
             
             document.getElementById('drawingControls').classList.remove('active');
+            
+            // Switch back to single-finger panning
+            map.setOptions({ gestureHandling: 'greedy' });
         }
 
         // Toggle satellite view
@@ -1313,9 +1450,11 @@
             const currentType = map.getMapTypeId();
             if (currentType === 'satellite' || currentType === 'hybrid') {
                 map.setMapTypeId('roadmap');
+                currentMapType = 'roadmap';
                 document.querySelector('input[value="roadmap"]').checked = true;
             } else {
                 map.setMapTypeId('hybrid');
+                currentMapType = 'hybrid';
                 document.querySelector('input[value="hybrid"]').checked = true;
             }
         }
@@ -1323,6 +1462,7 @@
         // Change map type
         function changeMapType(type) {
             map.setMapTypeId(type);
+            currentMapType = type;
         }
 
         // Print selected territory
@@ -1331,35 +1471,135 @@
                 alert('Please select a territory first by clicking on it in the sidebar or on the map');
                 return;
             }
-            window.open(`/print-google?id=${selectedTerritory}`, '_blank');
+            window.open(`/print-google?id=${selectedTerritory}&mapType=${currentMapType}`, '_blank');
         }
 
         // Print territory
         // Print or share territory
-        function printTerritory(territoryId, event) {
+        // Print or share territory
+        async function printTerritory(territoryId, event) {
             event.stopPropagation();
             
-            const printUrl = `${window.location.origin}/print-google?id=${territoryId}`;
+            const printUrl = `${window.location.origin}/print-google?id=${territoryId}&mapType=${currentMapType}`;
             
             // Check if on mobile and Web Share API is supported
             if (window.innerWidth <= 768 && navigator.share) {
-                // Find territory name for better share text
+                // Find territory for metadata
                 const territory = territories.find(t => {
                     const id = t.properties.id || t.properties.territory_id || t.properties.name;
                     return id === territoryId;
                 });
                 const territoryName = territory ? territory.properties.name : territoryId;
                 
-                navigator.share({
-                    title: `Territory ${territoryName}`,
-                    text: `Check out Territory ${territoryName}`,
-                    url: printUrl
-                }).catch(err => {
-                    // If share fails or is cancelled, fall back to opening in new tab
-                    if (err.name !== 'AbortError') {
-                        window.open(printUrl, '_blank');
+                // Generate a map image to share
+                try {
+                    // Get the territory polygon
+                    const polygon = polygons[territoryId];
+                    if (!polygon) {
+                        throw new Error('Territory not found');
                     }
-                });
+                    
+                    // Create bounds for the territory
+                    const bounds = new google.maps.LatLngBounds();
+                    polygon.getPath().forEach(latLng => bounds.extend(latLng));
+                    
+                    // Create static map URL with the territory bounds
+                    const center = bounds.getCenter();
+                    const ne = bounds.getNorthEast();
+                    const sw = bounds.getSouthWest();
+                    
+                    // Calculate zoom level to fit bounds
+                    const GLOBE_WIDTH = 256; // Google Maps tile size
+                    const angle = ne.lng() - sw.lng();
+                    let zoom = Math.floor(Math.log(600 * 360 / angle / GLOBE_WIDTH) / Math.LN2);
+                    
+                    // Zoom out a bit to show more context
+                    zoom = Math.max(1, zoom - .5); // Subtract 2 to zoom out
+                    
+                    // Get territory coordinates for path overlay
+                    const path = polygon.getPath().getArray().map(p => 
+                        `${p.lat()},${p.lng()}`
+                    ).join('|');
+                    
+                    // Use current map type (roadmap or hybrid/satellite)
+                    const mapType = currentMapType === 'hybrid' ? 'satellite' : currentMapType;
+                    
+                    // Create static map image URL with red outline to match print page
+                    const staticMapUrl = `https://maps.googleapis.com/maps/api/staticmap?` +
+                        `center=${center.lat()},${center.lng()}` +
+                        `&zoom=${Math.min(zoom, 18)}` +
+                        `&size=600x600` +
+                        `&maptype=${mapType}` +
+                        `&path=color:0xff0000|weight:3|${path}` +
+                        `&key=${GOOGLE_MAPS_API_KEY}`;
+                    
+                    // Fetch the image as a blob
+                    const response = await fetch(staticMapUrl);
+                    const blob = await response.blob();
+                    
+                    // Create an image element to load the map
+                    const img = new Image();
+                    const imgUrl = URL.createObjectURL(blob);
+                    
+                    await new Promise((resolve, reject) => {
+                        img.onload = resolve;
+                        img.onerror = reject;
+                        img.src = imgUrl;
+                    });
+                    
+                    // Create canvas to add text overlay
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Draw the map image
+                    ctx.drawImage(img, 0, 0);
+                    
+                    // Add white rectangle background for text
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+                    ctx.fillRect(0, 0, canvas.width, 80);
+                    
+                    // Add territory name text
+                    ctx.fillStyle = '#000000';
+                    ctx.font = 'bold 32px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(territoryName, canvas.width / 2, 50);
+                    
+                    // Convert canvas to blob
+                    const finalBlob = await new Promise(resolve => {
+                        canvas.toBlob(resolve, 'image/png');
+                    });
+                    
+                    // Clean up
+                    URL.revokeObjectURL(imgUrl);
+                    
+                    // Create File object from final blob
+                    const file = new File([finalBlob], `territory_${territoryName}.png`, { type: 'image/png' });
+                    
+                    // Share with native share sheet
+                    await navigator.share({
+                        title: `Territory ${territoryName}`,
+                        text: `Territory ${territoryName}`,
+                        files: [file]
+                    });
+                } catch (err) {
+                    console.error('Error sharing image:', err);
+                    // Fallback to sharing URL if image sharing fails
+                    if (err.name !== 'AbortError') {
+                        try {
+                            await navigator.share({
+                                title: `Territory ${territoryName}`,
+                                text: `Check out Territory ${territoryName}`,
+                                url: printUrl
+                            });
+                        } catch (urlErr) {
+                            if (urlErr.name !== 'AbortError') {
+                                window.open(printUrl, '_blank');
+                            }
+                        }
+                    }
+                }
             } else {
                 // Desktop or no share API - open print page
                 window.open(printUrl, '_blank');
@@ -1395,6 +1635,114 @@
                 console.error('Error marking territory as run:', error);
                 alert('Failed to mark territory as run');
             }
+        }
+
+        // View territory run history
+        async function viewHistory(territoryId, event) {
+            event.stopPropagation();
+            
+            // Find territory name
+            const territory = territories.find(t => {
+                const id = t.properties.id || t.properties.territory_id || t.properties.name;
+                return id === territoryId;
+            });
+            const territoryName = territory ? territory.properties.name : territoryId;
+            
+            // Open modal
+            const modal = document.getElementById('historyModal');
+            const modalTitle = document.getElementById('historyModalTitle');
+            const modalBody = document.getElementById('historyModalBody');
+            
+            modalTitle.textContent = `History: ${territoryName}`;
+            modalBody.innerHTML = '<p class="no-history">Loading...</p>';
+            modal.classList.add('active');
+            
+            try {
+                const response = await fetch(`${API_BASE}/territories/${territoryId}/history`);
+                const data = await response.json();
+                
+                if (data.success && data.history && data.history.length > 0) {
+                    // Sort history by date (newest first)
+                    const sortedHistory = data.history.sort((a, b) => {
+                        return new Date(b.ran_at) - new Date(a.ran_at);
+                    });
+                    
+                    const now = new Date();
+                    const threeDaysAgo = now - (3 * 24 * 60 * 60 * 1000);
+                    
+                    modalBody.innerHTML = `
+                        <ul class="history-list">
+                            ${sortedHistory.map((entry, index) => {
+                                const runDate = new Date(entry.ran_at);
+                                const canDelete = runDate >= threeDaysAgo;
+                                const originalIndex = data.history.findIndex(e => 
+                                    e.ran_at === entry.ran_at && e.ran_by === entry.ran_by
+                                );
+                                
+                                return `
+                                    <li class="history-item">
+                                        <div class="history-item-content">
+                                            <div class="history-item-date">
+                                                ${runDate.toLocaleString()}
+                                            </div>
+                                            <div class="history-item-person">
+                                                Run by: ${entry.ran_by}
+                                            </div>
+                                        </div>
+                                        ${canDelete ? `
+                                            <button class="history-item-delete" onclick="deleteHistoryEntry('${territoryId}', ${originalIndex}, event)">
+                                                ✗ Delete
+                                            </button>
+                                        ` : ''}
+                                    </li>
+                                `;
+                            }).join('')}
+                        </ul>
+                    `;
+                } else {
+                    modalBody.innerHTML = '<p class="no-history">No run history yet. Mark this territory as run to start tracking!</p>';
+                }
+            } catch (error) {
+                console.error('Error loading history:', error);
+                modalBody.innerHTML = '<p class="no-history" style="color: #e74c3c;">Failed to load history</p>';
+            }
+        }
+
+        // Delete a history entry
+        async function deleteHistoryEntry(territoryId, historyIndex, event) {
+            event.stopPropagation();
+            
+            if (!confirm('Are you sure you want to delete this run entry?')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/territories/${territoryId}/history/${historyIndex}`, {
+                    method: 'DELETE'
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    // Reload territories to update the UI
+                    await loadTerritories();
+                    // Reload the history modal
+                    viewHistory(territoryId, event);
+                } else {
+                    alert('Failed to delete history entry: ' + (result.error || 'Unknown error'));
+                }
+            } catch (error) {
+                console.error('Error deleting history entry:', error);
+                alert('Failed to delete history entry');
+            }
+        }
+
+        // Close history modal
+        function closeHistoryModal(event) {
+            if (event) {
+                event.stopPropagation();
+            }
+            const modal = document.getElementById('historyModal');
+            modal.classList.remove('active');
         }
 
         // Load Google Maps API
