@@ -151,10 +151,24 @@ def create_territory():
     load_data()
     
     data = request.json
-    territory_id = data['territory_id']
-    name = data['name']
     color = data.get('color', '#0373fc')
     geometry_data = data['geometry']
+    
+    # Generate next available territory ID on the server
+    # This prevents duplicate IDs when multiple users draw at the same time
+    existing_ids = set()
+    if territories_gdf is not None and len(territories_gdf) > 0:
+        for tid in territories_gdf['territory_id'].dropna():
+            existing_ids.add(str(tid))
+    
+    # Find the next available number
+    next_num = 1
+    while f'T{next_num:04d}' in existing_ids:
+        next_num += 1
+    territory_id = f'T{next_num:04d}'
+    
+    # Generate name based on the territory number, or use provided custom name
+    name = data.get('name') or f'{next_num:04d}'
     
     polygon = shape(geometry_data)
     new_territory = gpd.GeoDataFrame(
